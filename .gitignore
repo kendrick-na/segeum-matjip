@@ -1,0 +1,24 @@
+# ⚠️ 절대 올리면 안 되는 것 (API 키!) — 주석은 반드시 별도 줄에 (인라인 주석 금지)
+.env
+.env.local
+.env.development
+.env.production
+.env.*
+!.env.example
+
+# 런타임에 불필요 + 용량 큰 원본 (52MB expenses 등 — restaurants.json이 결과물)
+data/expenses.json
+data/assembly_expenses.json
+data/_백업/
+
+# 빌드 산출물 (카카오가 서버에서 새로 빌드하므로 불필요)
+dist/
+node_modules/
+
+# 잡동사니
+.DS_Store
+*.log
+_백업/
+scratchpad/
+
+# 포함되는 것: data/restaurants.json, data/assembly_restaurants.json, data/cards/, Dockerfile, src/

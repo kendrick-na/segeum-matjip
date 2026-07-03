@@ -1,0 +1,12 @@
+# 이미지에서 제외 (⚠️ data/ 는 절대 제외하지 말 것 — 실데이터가 이미지에 있어야 함)
+node_modules
+dist
+*.log
+.git
+.DS_Store
+data/_백업
+data/expenses.json
+data/assembly_expenses.json
+기획서/_백업
+_백업
+scratchpad

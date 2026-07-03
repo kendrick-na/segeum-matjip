@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1000" viewBox="0 0 800 1000">
+    <defs>
+      <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#FDF6EC"/>
+        <stop offset="1" stop-color="#F5EBDD"/>
+      </linearGradient>
+    </defs>
+    <rect width="800" height="1000" fill="url(#bg)"/>
+    <rect x="0" y="0" width="800" height="8" fill="#C9302C"/>
+    <text x="60" y="120" font-size="30" fill="#C9302C" font-weight="700">🏛️ 세금맛집</text>
+    <text x="60" y="200" font-size="56" font-weight="900" fill="#1a1a1a">영등포구</text>
+    <text x="60" y="250" font-size="34" font-weight="700" fill="#444">공무원이 검증한 맛집 TOP 5</text>
+    <text x="60" y="290" font-size="22" fill="#888">별점은 살 수 있어도, 세금 기록은 못 삽니다</text>
+    
+      <g transform="translate(60, 320)">
+        <text x="0" y="0" font-size="40" font-weight="800" fill="#1a1a1a">1</text>
+        <text x="60" y="0" font-size="34" font-weight="700" fill="#1a1a1a">마포만두 · 분식</text>
+        <rect x="60" y="18" rx="6" width="88" height="34" fill="#C9A227"/>
+        <text x="104" y="42" font-size="22" font-weight="700" fill="#fff" text-anchor="middle">S등급</text>
+        <text x="164" y="42" font-size="24" fill="#555">29개 기관 54회 방문</text>
+      </g>
+      <g transform="translate(60, 440)">
+        <text x="0" y="0" font-size="40" font-weight="800" fill="#1a1a1a">2</text>
+        <text x="60" y="0" font-size="34" font-weight="700" fill="#1a1a1a">완백부대찌개 · 한식</text>
+        <rect x="60" y="18" rx="6" width="88" height="34" fill="#C9A227"/>
+        <text x="104" y="42" font-size="22" font-weight="700" fill="#fff" text-anchor="middle">S등급</text>
+        <text x="164" y="42" font-size="24" fill="#555">39개 기관 75회 방문</text>
+      </g>
+      <g transform="translate(60, 560)">
+        <text x="0" y="0" font-size="40" font-weight="800" fill="#1a1a1a">3</text>
+        <text x="60" y="0" font-size="34" font-weight="700" fill="#1a1a1a">고봉삼계탕 · 한식</text>
+        <rect x="60" y="18" rx="6" width="88" height="34" fill="#C9A227"/>
+        <text x="104" y="42" font-size="22" font-weight="700" fill="#fff" text-anchor="middle">S등급</text>
+        <text x="164" y="42" font-size="24" fill="#555">21개 기관 36회 방문</text>
+      </g>
+      <g transform="translate(60, 680)">
+        <text x="0" y="0" font-size="40" font-weight="800" fill="#1a1a1a">4</text>
+        <text x="60" y="0" font-size="34" font-weight="700" fill="#1a1a1a">항구네 · 한식</text>
+        <rect x="60" y="18" rx="6" width="88" height="34" fill="#C9A227"/>
+        <text x="104" y="42" font-size="22" font-weight="700" fill="#fff" text-anchor="middle">S등급</text>
+        <text x="164" y="42" font-size="24" fill="#555">28개 기관 51회 방문</text>
+      </g>
+      <g transform="translate(60, 800)">
+        <text x="0" y="0" font-size="40" font-weight="800" fill="#1a1a1a">5</text>
+        <text x="60" y="0" font-size="34" font-weight="700" fill="#1a1a1a">스타벅스 · 카페</text>
+        <rect x="60" y="18" rx="6" width="88" height="34" fill="#C9A227"/>
+        <text x="104" y="42" font-size="22" font-weight="700" fill="#fff" text-anchor="middle">S등급</text>
+        <text x="164" y="42" font-size="24" fill="#555">142개 기관 747회 방문</text>
+      </g>
+    <text x="60" y="920" font-size="22" fill="#888">업무추진비 + 위생점검 교차 검증 · 리뷰 조작 불가</text>
+    <rect x="60" y="945" rx="10" width="680" height="44" fill="#FEE500"/>
+    <text x="400" y="974" font-size="24" fill="#3C1E1E" font-weight="800" text-anchor="middle">🗳️ 카카오톡 카카오툴즈에서 '세금맛집'에 투표! (~9/28)</text>
+  </svg>

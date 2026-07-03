@@ -1,0 +1,29 @@
+{
+  "name": "segeum-matjip",
+  "version": "0.1.0",
+  "description": "세금맛집 — 공직자 법인카드가 검증한, 리뷰 없는 진짜 맛집 (카카오 AGENTIC PLAYER 10 MCP)",
+  "type": "module",
+  "engines": {
+    "node": ">=20.6.0"
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/src/server.js",
+    "dev": "tsx watch src/server.ts",
+    "fetch-data": "tsx scripts/fetch_expense.ts",
+    "build-db": "tsx scripts/build_restaurant_db.ts",
+    "prerender-cards": "tsx scripts/prerender_cards.ts",
+    "fetch-assembly": "tsx scripts/fetch_assembly.ts",
+    "test-logic": "tsx scripts/test_logic.ts",
+    "build-assembly": "tsx scripts/build_assembly_db.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.4",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0"
+  }
+}

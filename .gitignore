@@ -20,5 +20,7 @@ node_modules/
 *.log
 _백업/
 scratchpad/
+앱 아이콘/
+assets/_백업/
 
 # 포함되는 것: data/restaurants.json, data/assembly_restaurants.json, data/cards/, Dockerfile, src/

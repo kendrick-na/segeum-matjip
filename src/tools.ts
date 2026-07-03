@@ -7,7 +7,7 @@ import { loadRestaurants } from './store.js';
 import { computeTrust } from './trustScore.js';
 import { normalizeName } from './normalize.js';
 import { buildShareCardSVG } from './shareCard.js';
-import { perPersonLabel, estimateAmount, hiddenGemScore, isHiddenGem, purposeSummary } from './killer.js';
+import { perPersonLabel, estimateAmount, isHiddenGem, hiddenGemReason, purposeSummary } from './killer.js';
 import { loadAssembly, assemblyTrust } from './assemblyStore.js';
 import type { Restaurant } from './types.js';
 
@@ -31,18 +31,35 @@ function gradeBadge(g: Restaurant['trustGrade']): string {
   return { S: '🏆 S등급', A: '⭐ A등급', B: '✅ B등급', C: '· C등급' }[g];
 }
 
+/** 카카오맵 장소검색 링크 — 이름+지역으로 검색해 지도·길찾기·상세로 연결.
+ *  주소가 있으면 "동네+이름"으로 정확도↑, 없으면 이름만. */
+export function kakaoMapLink(name: string, address?: string): string {
+  // 주소에서 시·구·동 키워드만 뽑아 이름과 결합 (동명 식당 구분)
+  const area = address?.match(/([가-힣]+구|[가-힣]+시|[가-힣]+동)/)?.[1] ?? '';
+  const q = encodeURIComponent(`${name} ${area}`.trim());
+  return `https://map.kakao.com/?q=${q}`;
+}
+
+/** 위생 3진 표시: 무처분 확인 / 처분 이력 / 미확인(정직) */
+function hygieneLabel(r: Restaurant): string {
+  if (r.hygieneStatus === 'violation') return ' · ⚠️위생처분이력';
+  if (r.hygieneStatus === 'clean') return ' · 위생✓';
+  return ''; // unknown이면 아무 표기 안 함 (거짓 안심 방지)
+}
+
 function summarize(r: Restaurant): string {
   const cat = r.category ? ` [${r.category}]` : '';
   const cert = [r.isModelRestaurant && '모범음식점', r.isCenturyStore && '백년가게'].filter(Boolean).join('·');
   const est = estimateAmount(r);
   const perLine = est ? `\n   💰 ${perPersonLabel(r)}` : '';
-  const gem = isHiddenGem(r) ? '\n   💎 숨은맛집 (공무원은 자주 가는데 대중 리뷰는 적음)' : '';
+  const gem = isHiddenGem(r) ? '\n   💎 숨은맛집 (홍보 없이 공무원이 반복 방문)' : '';
+  const map = `\n   🗺️ 지도·길찾기: ${kakaoMapLink(r.name, r.address)}`;
   return `${gradeBadge(r.trustGrade)} ${r.name}${cat}\n`
     + `   ${new Set(r.departments).size}개 기관 ${r.visitCount}회 방문`
     + (cert ? ` · ${cert}` : '')
-    + (r.hasHygieneViolation ? ' · ⚠️위생처분이력' : ' · 위생✓')
+    + hygieneLabel(r)
     + (r.address ? `\n   📍 ${r.address}` : '')
-    + perLine + gem;
+    + perLine + gem + map;
 }
 
 /** 세금맛집 tool 4종을 서버에 등록 */
@@ -125,13 +142,14 @@ export function registerTools(server: McpServer): void {
   }, async ({ region, limit }) => {
     let list = loadRestaurants(TODAY).filter((r) => isHiddenGem(r));
     if (region) list = list.filter((r) => (r.address ?? '').includes(region));
-    list = list.sort((a, b) => hiddenGemScore(b) - hiddenGemScore(a)).slice(0, limit ?? 5);
+    // 단골 강도(1기관당 반복 방문수) 높은 순 — 소수 기관이 많이 갈수록 "숨은 단골"
+    const loyalty = (r: typeof list[number]) => r.visitCount / Math.max(1, new Set(r.departments).size);
+    list = list.sort((a, b) => loyalty(b) - loyalty(a)).slice(0, limit ?? 5);
     if (list.length === 0) return { content: [{ type: 'text', text: '조건에 맞는 숨은맛집이 없어요. 지역을 넓혀보세요.' }] };
-    const header = `💎 숨은맛집 — 리뷰는 적은데 공무원이 계속 가는 진짜 실력파\n\n`;
+    const header = `💎 숨은맛집 — 홍보 없이 공무원이 조용히 반복해서 가는 진짜 단골집\n\n`;
     const body = list.map((r) => {
-      const reviews = r.publicReviewCount ?? 0;
       return `${gradeBadge(r.trustGrade)} ${r.name}${r.category ? ` [${r.category}]` : ''}\n`
-        + `   공무원 ${r.visitCount}회 방문 vs 대중 리뷰 ${reviews}개 → 갭 ${hiddenGemScore(r)}점\n`
+        + `   ${hiddenGemReason(r)}\n`
         + `   ${purposeSummary(r) || '검증됨'}${r.address ? ` · 📍${r.address}` : ''}`;
     }).join('\n\n');
     return { content: [{ type: 'text', text: header + body }] };
@@ -168,14 +186,22 @@ export function registerTools(server: McpServer): void {
   server.registerTool('department_favorites', {
     annotations: anno('부처·기관별 최애 맛집'),
     description: '세금맛집(Segeum-matjip)의 기관별 단골 맛집. 특정 기관/부서(예: 서울시청, 강남구청)가 업무추진비로 가장 많이 간 단골 맛집을 알려줍니다. "우리 세금 쓰는 사람들은 어디서 먹지?" 호기심 해결. 업무추진비만의 독점 콘텐츠.',
-    inputSchema: { department: z.string().describe('기관/부서명 (예: 서울시청, 강남구청)') },
+    inputSchema: { department: z.string().describe('기관/부서명 (예: 서울시청, 서울시, 행정국)') },
   }, async ({ department }) => {
+    // 통칭 대응: "서울시청/서울시/시청" = 서울시 전체 부서. 데이터는 "행정국 총무과" 식 실무부서명.
+    const q = department.replace(/\s/g, '');
+    const isSeoulWide = /^(서울시청|서울시|서울특별시|시청)$/.test(q);
+    const matchDept = (d: string) => {
+      const dd = d.replace(/\s/g, '');
+      if (isSeoulWide) return true;            // 서울시 통칭 → 모든 서울시 부서 집계
+      return dd.includes(q) || q.includes(dd); // 양방향 부분일치 (구청·부서명 유연)
+    };
     const list = loadRestaurants(TODAY)
-      .filter((r) => r.departments.some((d) => d.includes(department)))
-      .map((r) => ({ r, cnt: r.departments.filter((d) => d.includes(department)).length }))
+      .filter((r) => r.departments.some(matchDept))
+      .map((r) => ({ r, cnt: r.departments.filter(matchDept).length }))
       .sort((a, b) => b.cnt - a.cnt)
       .slice(0, 5);
-    if (list.length === 0) return { content: [{ type: 'text', text: `'${department}'의 업무추진비 방문 기록을 찾지 못했어요.` }] };
+    if (list.length === 0) return { content: [{ type: 'text', text: `'${department}'의 업무추진비 방문 기록을 찾지 못했어요. (예: 서울시청, 행정국, 대변인)` }] };
     const header = `🏛️ ${department} 공무원 최애 맛집 TOP${list.length}\n(세금으로 검증한 그들의 단골집)\n\n`;
     const body = list.map(({ r, cnt }, i) =>
       `${i + 1}. ${gradeBadge(r.trustGrade)} ${r.name}${r.category ? ` [${r.category}]` : ''}\n   ${cnt}회 방문${r.address ? ` · 📍${r.address}` : ''}`
@@ -271,7 +297,15 @@ export function registerTools(server: McpServer): void {
     let list = loadAssembly();
     if (region) list = list.filter((r) => r.regions.some((g) => g.includes(region)) || (r.address ?? '').includes(region));
     if (member) list = list.filter((r) => r.members.some((m) => m.includes(member)));
-    list = list.sort((a, b) => b.memberCount - a.memberCount).slice(0, limit ?? 5);
+    // 지역 검색 시: 해당 지역에 실제 위치한 집(주소 일치)을 우선 노출, 그다음 방문 의원 수 순.
+    list = list.sort((a, b) => {
+      if (region) {
+        const aHere = (a.address ?? '').includes(region) ? 1 : 0;
+        const bHere = (b.address ?? '').includes(region) ? 1 : 0;
+        if (aHere !== bHere) return bHere - aHere;
+      }
+      return b.memberCount - a.memberCount;
+    }).slice(0, limit ?? 5);
     if (list.length === 0) return { content: [{ type: 'text', text: '조건에 맞는 국회의원 맛집을 찾지 못했어요. 지역·의원명을 바꿔보세요.' }] };
     const header = `🏛️ 국회의원 맛집${region ? ` — ${region}` : ''}\n(국회의원이 정치자금으로 검증한 집 · 2024년 기준)\n\n`;
     const body = list.map((r) => {
@@ -279,7 +313,8 @@ export function registerTools(server: McpServer): void {
       return `${r.name}${r.category ? ` [${r.category}]` : ''}${bipartisan}\n`
         + `   ${assemblyTrust(r)}\n`
         + `   의원: ${r.members.slice(0, 3).join(', ')}${r.members.length > 3 ? ' 외' : ''}`
-        + (r.address ? `\n   📍 ${r.address}` : '');
+        + (r.address ? `\n   📍 ${r.address}` : '')
+        + `\n   🗺️ 지도·길찾기: ${kakaoMapLink(r.name, r.address)}`;
     }).join('\n\n');
     return { content: [{ type: 'text', text: header + body + '\n\n💬 "우리 지역 국회의원 단골집이래" 카톡 공유하세요!' }] };
   });
@@ -297,7 +332,7 @@ export function registerTools(server: McpServer): void {
     if (list.length === 0) return { content: [{ type: 'text', text: '데이터가 부족해요.' }] };
     const header = `🤝 여야 공통 맛집 TOP${list.length}\n(정치 성향 무관, 여야가 다 인정한 진짜 맛집 · 2024)\n\n`;
     const body = list.map((r, i) =>
-      `${i + 1}. ${r.name}${r.category ? ` [${r.category}]` : ''}\n   ${r.memberCount}명 의원(여야 모두) ${r.visitCount}회 방문${r.address ? ` · 📍${r.address}` : ''}`
+      `${i + 1}. ${r.name}${r.category ? ` [${r.category}]` : ''}\n   ${r.memberCount}명 의원(여야 모두) ${r.visitCount}회 방문${r.address ? ` · 📍${r.address}` : ''}\n   🗺️ ${kakaoMapLink(r.name, r.address)}`
     ).join('\n\n');
     return { content: [{ type: 'text', text: header + body }] };
   });

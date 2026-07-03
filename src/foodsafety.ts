@@ -30,14 +30,21 @@ async function loadIndex(): Promise<void> {
   }
 
   try {
-    // 식약처 식품안전나라 API: 행정처분(I2630)
-    const vurl = `https://openapi.foodsafetykorea.go.kr/api/${KEY}/I2630/json/1/1000`;
-    const vres = await fetch(vurl);
-    const vdata = (await vres.json()) as any;
-    const vrows = vdata?.I2630?.row ?? [];
-    for (const r of vrows) {
-      const nm = r['BSSHNM'] ?? r['업소명'] ?? '';
-      if (nm) violationSet.add(normalizeName(nm));
+    // 식약처 식품안전나라 API: 행정처분(I2630). 한 번에 1000건 → 페이징으로 전체 수집.
+    const PAGE = 1000;
+    for (let start = 1; start <= 20000; start += PAGE) {
+      const end = start + PAGE - 1;
+      const vurl = `https://openapi.foodsafetykorea.go.kr/api/${KEY}/I2630/json/${start}/${end}`;
+      const vres = await fetch(vurl);
+      const vdata = (await vres.json()) as any;
+      const vrows = vdata?.I2630?.row ?? [];
+      if (vrows.length === 0) break; // 더 없으면 종료
+      for (const r of vrows) {
+        // I2630 실제 업소명 필드 = PRCSCITYPOINT_BSSHNM ("민속집" 등). BSSHNM은 폴백.
+        const nm = r['PRCSCITYPOINT_BSSHNM'] ?? r['BSSHNM'] ?? r['업소명'] ?? '';
+        if (nm) violationSet.add(normalizeName(nm));
+      }
+      if (vrows.length < PAGE) break; // 마지막 페이지
     }
     // 모범음식점: 행안부 표준데이터(data.go.kr 15155052) — 별도 키 체계라
     //   FOODSAFETY_API_KEY로는 못 받음. 연동 시 여기에 추가.

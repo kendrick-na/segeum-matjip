@@ -51,19 +51,55 @@ export function hiddenGemScore(r: Restaurant): number {
   return Math.round(Math.max(0, gap) * 100);
 }
 
-/** 숨은맛집인가? (공무원 검증 강 + 대중 인지도 낮음)
- *  ⚠️ 대중 리뷰수 데이터가 있어야 판정 (없으면 갭 계산 불가 → 숨은맛집 남발 방지).
- *  기준: 공무원 5회+ 방문 & 대중 리뷰수 확보 & 갭스코어 30+ */
+/** 숨은맛집인가?
+ *  대중 리뷰수 데이터가 있으면 → 원래 정의(공무원 高 × 대중 인지도 低)로 갭 판정.
+ *  리뷰수가 없으면 → 대체 정의: "소수 기관이 조용히 반복 방문하는 진짜 단골집".
+ *    유명해서 여러 기관이 몰리는 집(대중적)이 아니라, 적은 기관(1~4곳)이 여러 번(6회+)
+ *    찾는 집 = 마케팅 안 해도 아는 사람은 계속 가는 숨은 실력파. 백년가게·모범음식점
+ *    인증도 없으면(공식 홍보 X) 더 확실한 "숨은" 집. */
 export function isHiddenGem(r: Restaurant): boolean {
-  if (r.publicReviewCount === undefined) return false; // 리뷰수 없으면 판정 안 함
-  return r.visitCount >= 5 && hiddenGemScore(r) >= 30;
+  if (r.publicReviewCount !== undefined) {
+    // 리뷰수 있음 → 원래 갭스코어 판정
+    return r.visitCount >= 5 && hiddenGemScore(r) >= 30;
+  }
+  // 리뷰수 없음 → 반복 단골도 + 소수 기관 + 미인증 기준
+  const deptCount = new Set(r.departments).size;
+  const repeatPerDept = deptCount > 0 ? r.visitCount / deptCount : 0;
+  const notFamous = deptCount <= 6;                 // 여러 기관이 몰린 유명집 아님
+  const loyal = r.visitCount >= 6 && repeatPerDept >= 2; // 반복 방문(단골)
+  const noBadge = !r.isCenturyStore && !r.isModelRestaurant; // 공식 인증(홍보) 없음
+  return notFamous && loyal && noBadge;
 }
 
-/** ③ 목적별 검증 요약 — "접대 27건, 회식 15건" */
+/** 숨은맛집 근거 한 줄 (왜 숨은맛집인지) */
+export function hiddenGemReason(r: Restaurant): string {
+  if (r.publicReviewCount !== undefined) {
+    return `공무원 ${r.visitCount}회 방문 vs 대중 리뷰 ${r.publicReviewCount}개 — 아는 사람만 아는 집`;
+  }
+  const deptCount = new Set(r.departments).size;
+  return `${deptCount}개 기관이 조용히 ${r.visitCount}회 반복 방문 · 홍보 없이 검증된 단골집`;
+}
+
+/** 긴 집행목적 원문에서 짧은 유형 키워드만 추출 ("...관련간담회비용" → "간담회") */
+function purposeType(raw: string): string {
+  const p = raw || '';
+  if (/오찬|만찬|조찬/.test(p)) return '오찬·만찬';
+  if (/간담/.test(p)) return '간담회';
+  if (/회의|자문|협의|워크숍|워크샵/.test(p)) return '회의·자문';
+  if (/접대|의전|초청|격려|위문/.test(p)) return '접대·의전';
+  if (/회식|직원|부서/.test(p)) return '회식';
+  if (/행사|기념|축하/.test(p)) return '행사';
+  return '업무추진';
+}
+
+/** ③ 목적별 검증 요약 — 긴 원문을 유형으로 묶어 "간담회 27건, 회의·자문 15건" */
 export function purposeSummary(r: Restaurant): string {
-  const entries = Object.entries(r.purposeCounts ?? {})
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 3);
+  const typed: Record<string, number> = {};
+  for (const [p, c] of Object.entries(r.purposeCounts ?? {})) {
+    const t = purposeType(p);
+    typed[t] = (typed[t] ?? 0) + c;
+  }
+  const entries = Object.entries(typed).sort((a, b) => b[1] - a[1]).slice(0, 3);
   if (entries.length === 0) return '';
   return entries.map(([p, c]) => `${p} ${c}건`).join(', ');
 }

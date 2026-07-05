@@ -67,7 +67,7 @@ export function registerTools(server: McpServer): void {
   // Tool 1: 검색·추천
   server.registerTool('find_tax_restaurant', {
     annotations: anno('세금맛집 찾기'),
-    description: '세금맛집(Segeum-matjip)에서 공직자 업무추진비로 검증된 맛집을 신뢰등급 순으로 추천합니다. 지역(내 주변 동네 포함)·음식종류·상황(접대/회식/일반)으로 필터링. 리뷰가 아니라 공무원 재방문 + 위생점검 데이터로 검증한 결과입니다. 현재 서울 데이터 기준.',
+    description: '세금맛집 - 공무원·국회의원이 검증한 맛집: 공직자 업무추진비로 검증된 맛집을 신뢰등급 순으로 추천합니다. 지역(내 주변 동네 포함)·음식종류·상황(접대/회식/일반)으로 필터링. 리뷰가 아니라 공무원 재방문 + 위생점검 데이터로 검증한 결과입니다. 현재 서울 데이터 기준.',
     inputSchema: {
       region: z.string().optional().describe('지역 (예: 중구, 강남구, 종로)'),
       category: z.string().optional().describe('음식 종류 (예: 한식, 중식, 일식)'),
@@ -90,7 +90,7 @@ export function registerTools(server: McpServer): void {
   // Tool 2: 신뢰 근거 설명
   server.registerTool('why_trusted', {
     annotations: anno('이 집이 왜 믿을 만한가'),
-    description: '특정 식당이 왜 세금맛집으로 검증됐는지 근거를 설명합니다. 몇 개 기관이 몇 번 방문했는지, 위생·인증 이력까지.',
+    description: '세금맛집 - 공무원·국회의원이 검증한 맛집: 특정 식당이 왜 세금맛집으로 검증됐는지 근거를 설명합니다. 몇 개 기관이 몇 번 방문했는지, 위생·인증 이력까지.',
     inputSchema: { name: z.string().describe('식당 이름') },
   }, async ({ name }) => {
     const list = loadRestaurants(TODAY);
@@ -113,7 +113,7 @@ export function registerTools(server: McpServer): void {
   // Tool 3: 지역 TOP 공유카드 (본선 투표 바이럴)
   server.registerTool('region_top_card', {
     annotations: anno('우리 동네 세금맛집 TOP5 카드'),
-    description: '특정 지역의 세금맛집 TOP5를 카카오톡에 자랑할 수 있는 공유 카드(이미지)로 만듭니다. "○○구 공무원이 검증한 맛집" 카드.',
+    description: '세금맛집 - 공무원·국회의원이 검증한 맛집: 특정 지역의 세금맛집 TOP5를 카카오톡에 자랑할 수 있는 공유 카드(이미지)로 만듭니다. "○○구 공무원이 검증한 맛집" 카드.',
     inputSchema: { region: z.string().describe('지역 (예: 중구, 강남구)') },
   }, async ({ region }) => {
     const top = loadRestaurants(TODAY)
@@ -134,7 +134,7 @@ export function registerTools(server: McpServer): void {
   // ★킬러 Tool 5: 숨은맛집 발굴 — 공무원 재방문↑ × 대중 리뷰↓
   server.registerTool('find_hidden_gems', {
     annotations: anno('숨은맛집 발굴'),
-    description: '세금맛집(Segeum-matjip)의 숨은맛집 발굴. 마케팅 안 하는 진짜 실력파를 찾습니다. 공무원은 반복해서 가는데 네이버·카카오 리뷰는 적은 집 = 조작 리뷰에 안 묻힌 숨은 맛집. 리뷰만 보면 절대 못 찾는 곳.',
+    description: '세금맛집 - 공무원·국회의원이 검증한 맛집: 숨은맛집 발굴. 마케팅 안 하는 진짜 실력파를 찾습니다. 공무원은 반복해서 가는데 네이버·카카오 리뷰는 적은 집 = 조작 리뷰에 안 묻힌 숨은 맛집. 리뷰만 보면 절대 못 찾는 곳.',
     inputSchema: {
       region: z.string().optional().describe('지역 (예: 종로, 강남구)'),
       limit: z.number().optional().default(5),
@@ -158,7 +158,7 @@ export function registerTools(server: McpServer): void {
   // ★킬러 Tool 6: 예산 견적 — "이 집 N명 가면 1인 얼마?"
   server.registerTool('estimate_budget', {
     annotations: anno('접대·회식 예산 견적'),
-    description: '세금맛집(Segeum-matjip)의 예산 견적. 공무원이 실제로 결제한 금액 기반으로 "이 집 몇 명 가면 1인당 얼마 나오는지" 알려줍니다. 네이버 메뉴판 정가가 아니라 실제 결제액 기준. 예약 전 진짜 예산 확인용.',
+    description: '세금맛집 - 공무원·국회의원이 검증한 맛집: 예산 견적. 공무원이 실제로 결제한 금액 기반으로 "이 집 몇 명 가면 1인당 얼마 나오는지" 알려줍니다. 네이버 메뉴판 정가가 아니라 실제 결제액 기준. 예약 전 진짜 예산 확인용.',
     inputSchema: {
       name: z.string().describe('식당 이름'),
       headcount: z.number().optional().describe('예상 인원'),
@@ -185,7 +185,7 @@ export function registerTools(server: McpServer): void {
   // ★재미 Tool 7: 부처별 최애 맛집 — "국세청은 어디서 먹나" 호기심 폭탄 (바이럴)
   server.registerTool('department_favorites', {
     annotations: anno('부처·기관별 최애 맛집'),
-    description: '세금맛집(Segeum-matjip)의 기관별 단골 맛집. 특정 기관/부서(예: 서울시청, 강남구청)가 업무추진비로 가장 많이 간 단골 맛집을 알려줍니다. "우리 세금 쓰는 사람들은 어디서 먹지?" 호기심 해결. 업무추진비만의 독점 콘텐츠.',
+    description: '세금맛집 - 공무원·국회의원이 검증한 맛집: 기관별 단골 맛집. 특정 기관/부서(예: 서울시청, 강남구청)가 업무추진비로 가장 많이 간 단골 맛집을 알려줍니다. "우리 세금 쓰는 사람들은 어디서 먹지?" 호기심 해결. 업무추진비만의 독점 콘텐츠.',
     inputSchema: { department: z.string().describe('기관/부서명 (예: 서울시청, 서울시, 행정국)') },
   }, async ({ department }) => {
     // 통칭 대응: "서울시청/서울시/시청" = 서울시 전체 부서. 데이터는 "행정국 총무과" 식 실무부서명.
@@ -212,7 +212,7 @@ export function registerTools(server: McpServer): void {
   // ★재미 Tool 8: 점심 룰렛 — 검증된 후보만 돌리는 결정장애 해결 (데일리 습관)
   server.registerTool('lunch_roulette', {
     annotations: anno('점심 룰렛', false),
-    description: '세금맛집(Segeum-matjip)의 점심 룰렛. "오늘 점심 뭐 먹지" 결정장애 해결. 공무원이 검증한 맛집(위생처분 이력 제외) 중에서 랜덤으로 1곳 추천. 지역·기분으로 좁힐 수 있음.',
+    description: '세금맛집 - 공무원·국회의원이 검증한 맛집: 점심 룰렛. "오늘 점심 뭐 먹지" 결정장애 해결. 공무원이 검증한 맛집(위생처분 이력 제외) 중에서 랜덤으로 1곳 추천. 지역·기분으로 좁힐 수 있음.',
     inputSchema: {
       region: z.string().optional().describe('지역'),
       mood: z.enum(['든든하게', '가볍게', '국물', '혼밥']).optional().describe('기분'),
@@ -244,7 +244,7 @@ export function registerTools(server: McpServer): void {
   // ★재미 Tool 9: 맞히기 퀴즈 — "이 집 공무원이 몇 번 갔게?" (본선 투표 바이럴 최강)
   server.registerTool('guess_quiz', {
     annotations: anno('세금맛집 퀴즈', false),
-    description: '세금맛집(Segeum-matjip)의 맞히기 퀴즈. "이 맛집에 공무원이 몇 번 갔을까?" 문제를 먼저 내고, 사용자가 답을 고르면 reveal로 정답 공개. 단서(기관·가격대)로 추리 가능. 친구에게 공유하기 좋은 퀴즈.',
+    description: '세금맛집 - 공무원·국회의원이 검증한 맛집: 맞히기 퀴즈. "이 맛집에 공무원이 몇 번 갔을까?" 문제를 먼저 내고, 사용자가 답을 고르면 reveal로 정답 공개. 단서(기관·가격대)로 추리 가능. 친구에게 공유하기 좋은 퀴즈.',
     inputSchema: {
       region: z.string().optional().describe('지역'),
       seed: z.number().optional().describe('문제 시드 (같은 시드=같은 문제)'),
@@ -287,7 +287,7 @@ export function registerTools(server: McpServer): void {
   // ★★킬러 Tool 10: 우리 지역 국회의원 맛집 (전국 바이럴 킬러)
   server.registerTool('assembly_restaurants', {
     annotations: anno('국회의원 맛집'),
-    description: '국회의원이 정치자금으로 반복해서 간 맛집을 알려줍니다. 지역(지역구)이나 의원 이름으로 검색. "우리 지역 국회의원은 어디서 먹나" 호기심 해결. 전국 지역구 커버. (2024년 기준·출처: 오마이뉴스)',
+    description: '세금맛집 - 공무원·국회의원이 검증한 맛집: 국회의원이 정치자금으로 반복해서 간 맛집을 알려줍니다. 지역(지역구)이나 의원 이름으로 검색. "우리 지역 국회의원은 어디서 먹나" 호기심 해결. 전국 지역구 커버. (2024년 기준·출처: 오마이뉴스)',
     inputSchema: {
       region: z.string().optional().describe('지역/지역구 (예: 부산, 대구, 마포)'),
       member: z.string().optional().describe('의원 이름'),
@@ -322,7 +322,7 @@ export function registerTools(server: McpServer): void {
   // ★재미 Tool 11: 국회의원 최애 맛집 랭킹 (여야 공통 = 진짜 맛집)
   server.registerTool('bipartisan_favorites', {
     annotations: anno('여야 공통 맛집 TOP'),
-    description: '여당·야당 국회의원이 모두 자주 가는 맛집. 정치 성향 무관하게 검증된 = 진짜 맛있는 집. 가장 많은 의원이 재방문한 순으로.',
+    description: '세금맛집 - 공무원·국회의원이 검증한 맛집: 여당·야당 국회의원이 모두 자주 가는 맛집. 정치 성향 무관하게 검증된 = 진짜 맛있는 집. 가장 많은 의원이 재방문한 순으로.',
     inputSchema: { limit: z.number().optional().default(10) },
   }, async ({ limit }) => {
     const list = loadAssembly()

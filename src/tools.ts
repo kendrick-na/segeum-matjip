@@ -47,19 +47,20 @@ function hygieneLabel(r: Restaurant): string {
   return ''; // unknown이면 아무 표기 안 함 (거짓 안심 방지)
 }
 
-function summarize(r: Restaurant): string {
-  const cat = r.category ? ` [${r.category}]` : '';
+/** 식당 1곳 카드 — 순번 매겨 불렛·섹션으로. rank 주면 "1. " 붙임. */
+function summarize(r: Restaurant, rank?: number): string {
+  const cat = r.category ? ` · ${r.category}` : '';
   const cert = [r.isModelRestaurant && '모범음식점', r.isCenturyStore && '백년가게'].filter(Boolean).join('·');
   const est = estimateAmount(r);
-  const perLine = est ? `\n   💰 ${perPersonLabel(r)}` : '';
-  const gem = isHiddenGem(r) ? '\n   💎 숨은맛집 (홍보 없이 공무원이 반복 방문)' : '';
-  const map = `\n   🗺️ 지도·길찾기: ${kakaoMapLink(r.name, r.address)}`;
-  return `${gradeBadge(r.trustGrade)} ${r.name}${cat}\n`
-    + `   ${new Set(r.departments).size}개 기관 ${r.visitCount}회 방문`
-    + (cert ? ` · ${cert}` : '')
-    + hygieneLabel(r)
-    + (r.address ? `\n   📍 ${r.address}` : '')
-    + perLine + gem + map;
+  const num = rank ? `${rank}. ` : '';
+  const lines: string[] = [];
+  lines.push(`• ${new Set(r.departments).size}개 기관이 ${r.visitCount}회 방문`
+    + (cert ? ` · ${cert}` : '') + hygieneLabel(r).replace(' · ', ' · '));
+  if (est) lines.push(`• 💰 ${perPersonLabel(r)}`);
+  if (isHiddenGem(r)) lines.push('• 💎 숨은맛집 (홍보 없이 공무원이 반복 방문)');
+  if (r.address) lines.push(`• 📍 ${r.address}`);
+  lines.push(`• 🗺️ [지도·길찾기](${kakaoMapLink(r.name, r.address)})`);
+  return `${num}${gradeBadge(r.trustGrade)} ${r.name}${cat}\n` + lines.join('\n');
 }
 
 /** 세금맛집 tool 4종을 서버에 등록 */
@@ -67,7 +68,7 @@ export function registerTools(server: McpServer): void {
   // Tool 1: 검색·추천
   server.registerTool('find_tax_restaurant', {
     annotations: anno('세금맛집 찾기'),
-    description: '세금맛집 - 공무원·국회의원이 검증한 맛집: 공직자 업무추진비로 검증된 맛집을 신뢰등급 순으로 추천합니다. 지역(내 주변 동네 포함)·음식종류·상황(접대/회식/일반)으로 필터링. 리뷰가 아니라 공무원 재방문 + 위생점검 데이터로 검증한 결과입니다. 현재 서울 데이터 기준.',
+    description: '세금맛집 - 공무원·국회의원이 검증한 맛집: 공직자 업무추진비로 검증된 맛집을 신뢰등급 순으로 추천합니다. 지역(내 주변 동네 포함)·음식종류·상황(접대/회식/일반)으로 필터링. 리뷰가 아니라 공무원 재방문 + 위생점검 데이터로 검증한 결과입니다. 현재 서울 데이터 기준. ★서식: 응답의 순번·불렛(•)·섹션 구조와 "💡 이어서 해보세요" 제안을 그대로 살려 보기 좋게 전하세요. 특히 마지막 "이어서 해보세요" 항목은 사용자가 다음 행동(검증근거·예산견적·공유카드)으로 이어가도록 반드시 함께 보여주세요. 줄글로 뭉뚱그리지 마세요.',
     inputSchema: {
       region: z.string().optional().describe('지역 (예: 중구, 강남구, 종로)'),
       category: z.string().optional().describe('음식 종류 (예: 한식, 중식, 일식)'),
@@ -82,9 +83,17 @@ export function registerTools(server: McpServer): void {
       list = list.filter((r) => r.purposes.some((p) => /접대|만찬|오찬|회식|간담/.test(p)));
     }
     list = list.sort((a, b) => b.trustScore - a.trustScore).slice(0, limit ?? 5);
-    if (list.length === 0) return { content: [{ type: 'text', text: '조건에 맞는 세금맛집을 찾지 못했어요. 지역·음식종류를 바꿔보세요.' }] };
-    const header = `🏛️ 세금맛집 — 공직자가 검증한 맛집 ${list.length}곳\n(리뷰 조작 불가, 업무추진비+위생점검 교차 검증)\n\n`;
-    return { content: [{ type: 'text', text: header + list.map(summarize).join('\n\n') }] };
+    if (list.length === 0) return { content: [{ type: 'text', text: '조건에 맞는 세금맛집을 찾지 못했어요. 지역·음식종류를 바꿔보세요.\n\n💡 다른 동네로 찾아볼까요? "강남구 세금맛집", "종로 한식"처럼 물어보세요.' }] };
+    const where = region ? `${region} ` : '';
+    const header = `🏛️ ${where}세금맛집 ${list.length}곳 — 공직자가 검증 (리뷰 조작 불가)\n`
+      + `업무추진비 실결제 + 위생점검 교차검증. 리뷰가 아니라 "몇 개 기관이 몇 번 갔나"로 뽑았어요.\n`;
+    const top = list[0];
+    const cta = `\n\n💡 이어서 해보세요\n`
+      + `• "${top.name} 왜 믿을 만해?" → 검증 근거 상세 (why_trusted)\n`
+      + `• "${top.name} 4명 가면 예산 얼마?" → 접대·회식 견적 (estimate_budget)\n`
+      + (region ? `• "${region} TOP5 카드 만들어줘" → 카톡 자랑 카드 (region_top_card)` : `• "우리 동네 숨은맛집" → 홍보 안 하는 진짜 단골집 (find_hidden_gems)`);
+    const body = list.map((r, i) => summarize(r, i + 1)).join('\n\n');
+    return { content: [{ type: 'text', text: header + '\n' + body + cta }] };
   });
 
   // Tool 2: 신뢰 근거 설명
@@ -98,13 +107,22 @@ export function registerTools(server: McpServer): void {
     const r = list.find((x) => normalizeName(x.name) === norm || x.rawNames.some((rn) => normalizeName(rn) === norm));
     if (!r) return { content: [{ type: 'text', text: `'${name}'은(는) 아직 공직 방문 기록이 없어요. 세금맛집 검증 대상이 아닙니다.` }] };
     const t = computeTrust(r, TODAY);
-    const text = `🏛️ ${r.name} — ${gradeBadge(r.trustGrade)}\n\n${t.explanation}\n\n`
-      + `📊 신뢰 점수 상세\n`
-      + `· 재방문 (${r.visitCount}회): ${t.visitScore}/40\n`
-      + `· 기관 다양성 (${new Set(r.departments).size}곳): ${t.diversityScore}/25\n`
-      + `· 위생 무처분: ${t.hygieneScore}/20\n`
-      + `· 인증(백년가게·모범음식점): ${t.certScore}/10\n`
-      + `· 최근성: ${t.recencyScore}/5\n\n방문 기관: ${[...new Set(r.departments)].join(', ')}`;
+    const depts = [...new Set(r.departments)];
+    // 기관은 전부 나열하면 화면 폭발 → 대표 5곳 + "외 N곳"
+    const deptPreview = depts.slice(0, 5).join(', ')
+      + (depts.length > 5 ? ` 외 ${depts.length - 5}곳` : '');
+    const text = `🏛️ ${r.name} — ${gradeBadge(r.trustGrade)}\n${t.explanation}\n`
+      + `\n📊 신뢰 점수 상세\n`
+      + `• 재방문 (${r.visitCount}회): ${t.visitScore}/40\n`
+      + `• 기관 다양성 (${depts.length}곳): ${t.diversityScore}/25\n`
+      + `• 위생 무처분: ${t.hygieneScore}/20\n`
+      + `• 인증(백년가게·모범음식점): ${t.certScore}/10\n`
+      + `• 최근성: ${t.recencyScore}/5\n`
+      + `\n🏢 방문 기관 (${depts.length}곳)\n${deptPreview}\n`
+      + `\n💡 이어서 해보세요\n`
+      + `• "${r.name} 예산 얼마?" → 실결제 기반 1인 견적 (estimate_budget)\n`
+      + `• "${r.name} 지도" → 위치·길찾기\n`
+      + `• "우리 동네 세금맛집" → 검증된 다른 곳 (find_tax_restaurant)`;
     return { content: [{ type: 'text', text }] };
   });
 
@@ -145,14 +163,19 @@ export function registerTools(server: McpServer): void {
     // 단골 강도(1기관당 반복 방문수) 높은 순 — 소수 기관이 많이 갈수록 "숨은 단골"
     const loyalty = (r: typeof list[number]) => r.visitCount / Math.max(1, new Set(r.departments).size);
     list = list.sort((a, b) => loyalty(b) - loyalty(a)).slice(0, limit ?? 5);
-    if (list.length === 0) return { content: [{ type: 'text', text: '조건에 맞는 숨은맛집이 없어요. 지역을 넓혀보세요.' }] };
-    const header = `💎 숨은맛집 — 홍보 없이 공무원이 조용히 반복해서 가는 진짜 단골집\n\n`;
-    const body = list.map((r) => {
-      return `${gradeBadge(r.trustGrade)} ${r.name}${r.category ? ` [${r.category}]` : ''}\n`
-        + `   ${hiddenGemReason(r)}\n`
-        + `   ${purposeSummary(r) || '검증됨'}${r.address ? ` · 📍${r.address}` : ''}`;
+    if (list.length === 0) return { content: [{ type: 'text', text: '조건에 맞는 숨은맛집이 없어요. 지역을 넓혀보세요.\n\n💡 "종로 숨은맛집", "강남구 숨은맛집"처럼 동네를 바꿔보세요.' }] };
+    const header = `💎 숨은맛집 ${list.length}곳 — 홍보 없이 공무원이 조용히 반복해서 가는 진짜 단골집\n`
+      + `리뷰는 적은데 공무원은 계속 가는 집. 조작 리뷰에 안 묻힌 곳이에요.\n`;
+    const body = list.map((r, i) => {
+      const lines = [`• ${hiddenGemReason(r)}`, `• ${purposeSummary(r) || '검증됨'}`];
+      if (r.address) lines.push(`• 📍 ${r.address}`);
+      lines.push(`• 🗺️ [지도·길찾기](${kakaoMapLink(r.name, r.address)})`);
+      return `${i + 1}. ${gradeBadge(r.trustGrade)} ${r.name}${r.category ? ` · ${r.category}` : ''}\n` + lines.join('\n');
     }).join('\n\n');
-    return { content: [{ type: 'text', text: header + body }] };
+    const cta = `\n\n💡 이어서 해보세요\n`
+      + `• "${list[0].name} 왜 믿을 만해?" → 검증 근거 (why_trusted)\n`
+      + `• "${list[0].name} 예산 얼마?" → 실결제 견적 (estimate_budget)`;
+    return { content: [{ type: 'text', text: header + '\n' + body + cta }] };
   });
 
   // ★킬러 Tool 6: 예산 견적 — "이 집 N명 가면 1인 얼마?"
@@ -170,15 +193,19 @@ export function registerTools(server: McpServer): void {
     if (!r) return { content: [{ type: 'text', text: `'${name}' 공직 방문 기록이 없어 예산을 추정할 수 없어요.` }] };
     const est = estimateAmount(r);
     if (!est) return { content: [{ type: 'text', text: `'${r.name}'은 결제 데이터가 없어 예산을 추정할 수 없어요.` }] };
-    let text = `💰 ${r.name} — ${perPersonLabel(r)}\n`
-      + `   (공무원 ${r.visitCount}회 방문`
-      + (r.totalHeadcount > 0 ? `, 누적 인원 ${r.totalHeadcount}명` : '')
-      + `, 총 결제 ${(r.totalAmount / 10000).toFixed(0)}만원 기준)`;
+    let text = `💰 ${r.name} — 예산 견적\n`
+      + `\n• 1인 예상: ${perPersonLabel(r).replace(/^1인 약 /, '')}\n`
+      + `• 근거: 공무원 ${r.visitCount}회 방문`
+      + (r.totalHeadcount > 0 ? ` · 누적 ${r.totalHeadcount}명` : '')
+      + ` · 총 결제 ${(r.totalAmount / 10000).toFixed(0)}만원`;
     // 인원 기반일 때만 N명 예상 총액 제공 (건당 폴백에선 부정확하니 생략)
     if (est.mode === 'per_person' && headcount && headcount > 0) {
       text += `\n\n👉 ${headcount}명이 가면 예상 총액 약 ${((est.amount * headcount) / 10000).toFixed(0)}만원`;
     }
-    text += `\n\n⚠️ 공무원 실제 결제액 기반 추정치입니다.`;
+    text += `\n\n⚠️ 네이버 메뉴판 정가가 아니라, 공무원 실제 결제액 기반 추정치예요.`;
+    text += `\n\n💡 이어서 해보세요\n`
+      + `• "${r.name} 왜 믿을 만해?" → 검증 근거 (why_trusted)\n`
+      + `• "${r.name} 지도" → 위치·길찾기`;
     return { content: [{ type: 'text', text }] };
   });
 

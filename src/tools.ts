@@ -89,9 +89,9 @@ export function registerTools(server: McpServer): void {
       + `업무추진비 실결제 + 위생점검 교차검증. 리뷰가 아니라 "몇 개 기관이 몇 번 갔나"로 뽑았어요.\n`;
     const top = list[0];
     const cta = `\n\n💡 이어서 해보세요\n`
-      + `• "${top.name} 왜 믿을 만해?" → 검증 근거 상세 (why_trusted)\n`
-      + `• "${top.name} 4명 가면 예산 얼마?" → 접대·회식 견적 (estimate_budget)\n`
-      + (region ? `• "${region} TOP5 카드 만들어줘" → 카톡 자랑 카드 (region_top_card)` : `• "우리 동네 숨은맛집" → 홍보 안 하는 진짜 단골집 (find_hidden_gems)`);
+      + `• "${top.name} 왜 믿을 만해?" — 검증 근거 자세히\n`
+      + `• "${top.name} 4명 가면 예산 얼마?" — 접대·회식 견적\n`
+      + (region ? `• "${region} TOP5 카드 만들어줘" — 카톡 자랑 카드` : `• "우리 동네 숨은맛집" — 홍보 안 하는 진짜 단골집`);
     const body = list.map((r, i) => summarize(r, i + 1)).join('\n\n');
     return { content: [{ type: 'text', text: header + '\n' + body + cta }] };
   });
@@ -120,9 +120,9 @@ export function registerTools(server: McpServer): void {
       + `• 최근성: ${t.recencyScore}/5\n`
       + `\n🏢 방문 기관 (${depts.length}곳)\n${deptPreview}\n`
       + `\n💡 이어서 해보세요\n`
-      + `• "${r.name} 예산 얼마?" → 실결제 기반 1인 견적 (estimate_budget)\n`
-      + `• "${r.name} 지도" → 위치·길찾기\n`
-      + `• "우리 동네 세금맛집" → 검증된 다른 곳 (find_tax_restaurant)`;
+      + `• "${r.name} 예산 얼마?" — 실결제 기반 1인 견적\n`
+      + `• "${r.name} 지도" — 위치·길찾기\n`
+      + `• "우리 동네 세금맛집" — 검증된 다른 곳`;
     return { content: [{ type: 'text', text }] };
   });
 
@@ -173,8 +173,8 @@ export function registerTools(server: McpServer): void {
       return `${i + 1}. ${gradeBadge(r.trustGrade)} ${r.name}${r.category ? ` · ${r.category}` : ''}\n` + lines.join('\n');
     }).join('\n\n');
     const cta = `\n\n💡 이어서 해보세요\n`
-      + `• "${list[0].name} 왜 믿을 만해?" → 검증 근거 (why_trusted)\n`
-      + `• "${list[0].name} 예산 얼마?" → 실결제 견적 (estimate_budget)`;
+      + `• "${list[0].name} 왜 믿을 만해?" — 검증 근거\n`
+      + `• "${list[0].name} 예산 얼마?" — 실결제 견적`;
     return { content: [{ type: 'text', text: header + '\n' + body + cta }] };
   });
 
@@ -204,8 +204,8 @@ export function registerTools(server: McpServer): void {
     }
     text += `\n\n⚠️ 네이버 메뉴판 정가가 아니라, 공무원 실제 결제액 기반 추정치예요.`;
     text += `\n\n💡 이어서 해보세요\n`
-      + `• "${r.name} 왜 믿을 만해?" → 검증 근거 (why_trusted)\n`
-      + `• "${r.name} 지도" → 위치·길찾기`;
+      + `• "${r.name} 왜 믿을 만해?" — 검증 근거\n`
+      + `• "${r.name} 지도" — 위치·길찾기`;
     return { content: [{ type: 'text', text }] };
   });
 
@@ -229,11 +229,17 @@ export function registerTools(server: McpServer): void {
       .sort((a, b) => b.cnt - a.cnt)
       .slice(0, 5);
     if (list.length === 0) return { content: [{ type: 'text', text: `'${department}'의 업무추진비 방문 기록을 찾지 못했어요. (예: 서울시청, 행정국, 대변인)` }] };
-    const header = `🏛️ ${department} 공무원 최애 맛집 TOP${list.length}\n(세금으로 검증한 그들의 단골집)\n\n`;
-    const body = list.map(({ r, cnt }, i) =>
-      `${i + 1}. ${gradeBadge(r.trustGrade)} ${r.name}${r.category ? ` [${r.category}]` : ''}\n   ${cnt}회 방문${r.address ? ` · 📍${r.address}` : ''}`
-    ).join('\n\n');
-    return { content: [{ type: 'text', text: header + body + '\n\n💬 카톡으로 공유해서 "우리 구청은 여기 단골이래" 자랑하세요!' }] };
+    const header = `🏛️ ${department} 공무원 최애 맛집 TOP${list.length}\n세금으로 검증한 그들의 단골집이에요.\n`;
+    const body = list.map(({ r, cnt }, i) => {
+      const lines = [`• ${cnt}회 방문`];
+      if (r.address) lines.push(`• 📍 ${r.address}`);
+      lines.push(`• 🗺️ [지도·길찾기](${kakaoMapLink(r.name, r.address)})`);
+      return `${i + 1}. ${gradeBadge(r.trustGrade)} ${r.name}${r.category ? ` · ${r.category}` : ''}\n` + lines.join('\n');
+    }).join('\n\n');
+    const cta = `\n\n💡 이어서 해보세요\n`
+      + `• "${list[0].r.name} 왜 믿을 만해?" — 검증 근거\n`
+      + `• "${department} TOP5 카드 만들어줘" — "우리 구청은 여기 단골이래" 카톡 자랑`;
+    return { content: [{ type: 'text', text: header + '\n' + body + cta }] };
   });
 
   // ★재미 Tool 8: 점심 룰렛 — 검증된 후보만 돌리는 결정장애 해결 (데일리 습관)
@@ -263,9 +269,11 @@ export function registerTools(server: McpServer): void {
     const hyg = r.hygieneStatus === 'clean' ? '위생✓' : r.hygieneStatus === 'violation' ? '⚠️위생처분이력' : '위생 미확인';
     const moodNote = moodFallback && mood ? `\n('${mood}' 조건에 맞는 검증 맛집이 없어 전체에서 골랐어요)` : '';
     return { content: [{ type: 'text', text:
-      `🎰 오늘 점심은... \n\n${gradeBadge(r.trustGrade)} ${r.name}${r.category ? ` [${r.category}]` : ''}\n`
-      + `${new Set(r.departments).size}개 기관 ${r.visitCount}회 검증 · ${hyg}${r.address ? `\n📍 ${r.address}` : ''}${moodNote}\n\n`
-      + `마음에 안 들면 "다시 돌려줘"라고 하세요! 🔄` }] };
+      `🎰 오늘 점심은...\n\n${gradeBadge(r.trustGrade)} ${r.name}${r.category ? ` · ${r.category}` : ''}\n`
+      + `• ${new Set(r.departments).size}개 기관 ${r.visitCount}회 검증 · ${hyg}`
+      + (r.address ? `\n• 📍 ${r.address}` : '')
+      + `\n• 🗺️ [지도·길찾기](${kakaoMapLink(r.name, r.address)})${moodNote}\n\n`
+      + `🔄 마음에 안 들면 "다시 돌려줘" · 정하면 "여기 왜 믿을 만해?"로 검증 근거도 볼 수 있어요.` }] };
   });
 
   // ★재미 Tool 9: 맞히기 퀴즈 — "이 집 공무원이 몇 번 갔게?" (본선 투표 바이럴 최강)
@@ -334,16 +342,21 @@ export function registerTools(server: McpServer): void {
       return b.memberCount - a.memberCount;
     }).slice(0, limit ?? 5);
     if (list.length === 0) return { content: [{ type: 'text', text: '조건에 맞는 국회의원 맛집을 찾지 못했어요. 지역·의원명을 바꿔보세요.' }] };
-    const header = `🏛️ 국회의원 맛집${region ? ` — ${region}` : ''}\n(국회의원이 정치자금으로 검증한 집 · 2024년 기준)\n\n`;
-    const body = list.map((r) => {
+    const header = `🏛️ 국회의원 맛집${region ? ` — ${region}` : ''}\n국회의원이 정치자금으로 검증한 집이에요. (2024년 기준)\n`;
+    const body = list.map((r, i) => {
       const bipartisan = r.parties.length >= 2 ? ' 🤝여야공통' : '';
-      return `${r.name}${r.category ? ` [${r.category}]` : ''}${bipartisan}\n`
-        + `   ${assemblyTrust(r)}\n`
-        + `   의원: ${r.members.slice(0, 3).join(', ')}${r.members.length > 3 ? ' 외' : ''}`
-        + (r.address ? `\n   📍 ${r.address}` : '')
-        + `\n   🗺️ 지도·길찾기: ${kakaoMapLink(r.name, r.address)}`;
+      const lines = [
+        `• ${assemblyTrust(r)}`,
+        `• 의원: ${r.members.slice(0, 3).join(', ')}${r.members.length > 3 ? ' 외' : ''}`,
+      ];
+      if (r.address) lines.push(`• 📍 ${r.address}`);
+      lines.push(`• 🗺️ [지도·길찾기](${kakaoMapLink(r.name, r.address)})`);
+      return `${i + 1}. ${r.name}${r.category ? ` · ${r.category}` : ''}${bipartisan}\n` + lines.join('\n');
     }).join('\n\n');
-    return { content: [{ type: 'text', text: header + body + '\n\n💬 "우리 지역 국회의원 단골집이래" 카톡 공유하세요!' }] };
+    const cta = `\n\n💡 이어서 해보세요\n`
+      + `• "여야 공통 맛집" — 정치성향 무관 다 인정한 진짜 맛집\n`
+      + `• "우리 지역 국회의원 단골집이래" 카톡 공유하기`;
+    return { content: [{ type: 'text', text: header + '\n' + body + cta }] };
   });
 
   // ★재미 Tool 11: 국회의원 최애 맛집 랭킹 (여야 공통 = 진짜 맛집)
@@ -357,10 +370,16 @@ export function registerTools(server: McpServer): void {
       .sort((a, b) => b.memberCount - a.memberCount)
       .slice(0, limit ?? 10);
     if (list.length === 0) return { content: [{ type: 'text', text: '데이터가 부족해요.' }] };
-    const header = `🤝 여야 공통 맛집 TOP${list.length}\n(정치 성향 무관, 여야가 다 인정한 진짜 맛집 · 2024)\n\n`;
-    const body = list.map((r, i) =>
-      `${i + 1}. ${r.name}${r.category ? ` [${r.category}]` : ''}\n   ${r.memberCount}명 의원(여야 모두) ${r.visitCount}회 방문${r.address ? ` · 📍${r.address}` : ''}\n   🗺️ ${kakaoMapLink(r.name, r.address)}`
-    ).join('\n\n');
-    return { content: [{ type: 'text', text: header + body }] };
+    const header = `🤝 여야 공통 맛집 TOP${list.length}\n정치 성향 무관, 여야가 다 인정한 진짜 맛집이에요. (2024)\n`;
+    const body = list.map((r, i) => {
+      const lines = [`• ${r.memberCount}명 의원(여야 모두) ${r.visitCount}회 방문`];
+      if (r.address) lines.push(`• 📍 ${r.address}`);
+      lines.push(`• 🗺️ [지도·길찾기](${kakaoMapLink(r.name, r.address)})`);
+      return `${i + 1}. ${r.name}${r.category ? ` · ${r.category}` : ''}\n` + lines.join('\n');
+    }).join('\n\n');
+    const cta = `\n\n💡 이어서 해보세요\n`
+      + `• "우리 지역 국회의원 맛집" — 내 지역구 의원 단골집\n`
+      + `• "${list[0].name} 지도" — 위치·길찾기`;
+    return { content: [{ type: 'text', text: header + '\n' + body + cta }] };
   });
 }
